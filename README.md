@@ -1,442 +1,311 @@
-# Disaster-Detection-Using-Satellite-Imagery
+# Disaster Detection System 🛰️
 
-## 🎯 Major Enhancements
+A full-stack web application that classifies satellite imagery into disaster types — **flood**, **wildfire**, **landslide**, or **normal** — using the Google Cloud Vision API. Analysis results are persisted in a local SQLite database, enabling historical trend analysis and regional risk reporting across multiple sessions.
 
-### 1. SQLite Database Integration ✅
+Built with Flask (Python backend) and a vanilla JS / HTML / CSS frontend. No framework dependencies on either side.
 
-**Problem Solved**: Original version stored data in memory, losing everything on server restart.
+---
 
-**Solution**: Persistent SQLite database with three main tables:
-- `satellite_images` - Stores all uploaded images
-- `disaster_results` - Stores all analysis results with risk levels
-- `historical_analyses` - Stores comprehensive historical reports
+## Features
 
-**Benefits**:
-- ✅ Data persists across server restarts
-- ✅ Query historical data anytime
-- ✅ Track trends over time
-- ✅ Export data for external analysis
-- ✅ No external database server needed
+### Image Analysis
+- **Upload & auto-analyse** — select any satellite image (PNG, JPG, GIF, up to 10 MB); upload and classification run back-to-back in the browser without a second click
+- **Google Cloud Vision classification** — sends the image to the Vision API requesting label detection (50 labels), image properties, safe-search, and web detection (20 entities); all signals are combined into a single disaster score
+- **Filename-aware scoring** — disaster keywords found in the filename apply a +0.30 boost to that disaster's score before normalisation
+- **Confidence adjustment** — results with ≥ 4 keyword matches get a 10% confidence boost; results with 0 matches are penalised by 30%; non-normal predictions below 50% confidence fall back to normal
+- **Heuristic fallback** — if the Vision API is unavailable (no key, network error), a filename-keyword-based classifier runs instead and is clearly marked as `heuristic-v2.0`
+- **4-level risk classification** — Critical (≥ 85%), High (70–84%), Medium (50–69%), Low (< 50%)
+- **5-level severity assessment** — Catastrophic (≥ 90%), Major (≥ 80%), Moderate (≥ 65%), Minor (< 65%), None (normal)
+- **Structured analysis report** — every result includes a formatted text report with executive summary, impact analysis (infrastructure / environment / human safety), visual evidence explainability (top labels, matching keywords), and a 4-step tactical response plan specific to the detected disaster type
+- **Critical alert banner** — results classified as Critical or High display a prominent alert header before the body of the report
 
-### 2. Enhanced Image Analysis Reports 📊
+### Dashboard
+- Live stats: total images analysed, disasters detected, recent analyses count, average confidence across all results
+- Recent detections list (last 5, colour-coded by disaster type)
+- Disaster type breakdown with count badges
 
-#### What's Improved:
+### Historical Analysis
+- Create a report for any region + date range + optional disaster type filter — queries the `disaster_results` table and generates a structured regional risk report
+- Risk scoring algorithm: starts at 0.50 base; +0.35 for ≥ 10 detections, +0.20 for ≥ 5 detections; +0.10 if average confidence > 80%; +0.15 per critical-level detection; capped at 0.95
+- Generated report includes: executive summary, aggregated risk level and score, risk factor breakdown, disaster type frequency distribution (ASCII bar chart), AI confidence reliability breakdown (high/medium/low counts), and risk-tiered strategic recommendations
+- All historical reports are persisted to the `historical_analyses` table and are retrievable by ID or as a full list
 
-**Risk Level Classification**:
-- 🔴 **Critical (85%+)**: Catastrophic disaster detected - Immediate evacuation
-- 🟠 **High (70-85%)**: Major disaster threat - Urgent response needed
-- 🟡 **Medium (50-70%)**: Moderate risk - Enhanced monitoring required
-- 🟢 **Low (<50%)**: Minimal threat - Routine monitoring
+### Persistence
+- SQLite database (`disaster_detection.db`) created automatically on first run — no setup required
+- All uploaded images stored as Base64 in `satellite_images`; all analysis results stored in `disaster_results` with foreign key links; all historical reports stored in `historical_analyses`
+- Data survives server restarts; the database file can be copied, queried with any SQLite client, or exported
 
-**Severity Assessment**:
-- **Catastrophic**: Widespread destruction, high casualties expected
-- **Major**: Significant damage, emergency response critical
-- **Moderate**: Notable impact, prepare contingency plans
-- **Minor**: Limited impact, standard protocols sufficient
+---
 
-**Detailed Report Includes**:
+## Tech Stack
+
+| Layer | Tech |
+|---|---|
+| Backend | Python 3, Flask, Flask-CORS |
+| Classification | Google Cloud Vision API v1 (Label, Properties, SafeSearch, WebDetection) |
+| Database | SQLite 3 (stdlib — no server needed) |
+| Image processing | Pillow (image validation on upload) |
+| HTTP | requests (Vision API calls) |
+| Frontend | Vanilla HTML5 / CSS3 / JavaScript (no framework) |
+
+---
+
+## Project Structure
+
 ```
-================================
-DETAILED ANALYSIS REPORT
-================================
-
-📅 Analysis Date & ID
-🎯 Disaster Classification
-   - Type (Flood/Wildfire/Landslide/Normal)
-   - Confidence Percentage
-   - Risk Level
-   - Severity Assessment
-
-🚨 DETAILED RISK ASSESSMENT
-   - Risk description
-   - Immediate actions required
-   - Emergency protocols
-
-📍 Location Information
-   - GPS Coordinates
-
-🔬 Technical Analysis
-   - Model version
-   - Visual indicators detected
-   - Matching keywords
-
-📊 Probability Distribution
-   - Visual bar charts for all disaster types
-   - Confidence scores
-
-💡 IMMEDIATE RECOMMENDATIONS
-   - Disaster-specific actions
-   - Step-by-step emergency procedures
-   - Critical alerts for high-risk situations
+DisasterDetection/
+├── disaster_detection.py      # Flask app — classifier, DB, report generation, API routes
+├── disaster_detection.db      # SQLite database (auto-created on first run)
+├── static/
+│   ├── index.html             # Single-page frontend (3-tab layout)
+│   ├── app.js                 # Frontend logic — upload, analysis, dashboard, historical
+│   └── styles.css             # Stylesheet
+├── uploads/                   # Directory created at startup (images no longer written here — stored in DB)
+└── data/                      # Reserved data directory
 ```
 
-### 3. Comprehensive Historical Analysis Reports 📈
+> **Note:** Images are stored as Base64 in the SQLite database, not as files in `uploads/`. The `uploads/` directory is created at startup but is not used for storage in the current version.
 
-#### What's Improved:
+---
 
-**Executive Summary**:
-- Total records analyzed
-- User uploads vs historical records
-- Average detection confidence
-- High-confidence detection count
+## Prerequisites
 
-**Overall Risk Assessment** (Primary Section):
-```
-🚨 OVERALL RISK ASSESSMENT
-================================
-🔴 RISK LEVEL: HIGH - CRITICAL ACTION REQUIRED
-📈 Risk Score: 85%
+- Python 3.8+
+- A [Google Cloud](https://console.cloud.google.com) project with the **Cloud Vision API** enabled
+- A Vision API key (not a service account — this project uses the simple REST API key flow)
 
-🔍 Risk Factors Identified:
-   1. High frequency of historical disasters
-   2. Recent disaster activity in past 5 years
-   3. History of catastrophic events
-```
+If no API key is configured, the system falls back to filename-based heuristic classification automatically — useful for testing without a Google Cloud account.
 
-**Historical Disaster Events**:
-```
-📜 HISTORICAL EVENTS
-================================
-Top 5 Historical Disasters:
-   1. 🔴 2023 California Wildfire (Catastrophic)
-   2. 🟠 2022 Midwest Flooding (Major)
-   3. 🟡 2021 Mountain Landslide (Moderate)
-   ...
+---
+
+## Local Setup
+
+### 1. Install dependencies
+
+```bash
+pip install flask flask-cors pillow numpy google-cloud-vision requests
 ```
 
-**Visual Disaster Distribution**:
-```
-🎯 DISASTER TYPE DISTRIBUTION
-================================
-🌊 Flood        [████████████░░░░░░░] 45 events (60.0%)
-🔥 Wildfire     [██████░░░░░░░░░░░░░] 20 events (26.7%)
-⛰️  Landslide    [███░░░░░░░░░░░░░░░░] 10 events (13.3%)
-```
+### 2. Configure your API key
 
-**Strategic Recommendations**:
-- Risk-based priority actions
-- Disaster-specific protocols
-- Emergency preparedness steps
-- Monitoring and review schedules
-
-### 4. Advanced Risk Calculation Algorithm 🧮
-
-The system now uses a sophisticated risk scoring algorithm:
+Open `disaster_detection.py` and replace the placeholder on line 36:
 
 ```python
-Risk Score = Base Score + Frequency Factor + Confidence Factor + Severity Factor
-
-Where:
-- Base Score: 0.5 (moderate baseline)
-- Frequency Factor: +0.15 to +0.35 based on disaster count
-- Confidence Factor: +0.10 if avg confidence > 80%
-- Severity Factor: +0.15 if catastrophic events present
-
-Final Risk Level:
-- Score >= 75% = High Risk
-- Score >= 50% = Medium Risk  
-- Score < 50% = Low Risk
+GOOGLE_VISION_API_KEY = 'YOUR_API_KEY_HERE'
 ```
 
-### 5. Detailed Recommendations Engine 💡
-
-**Risk-Based Actions**:
-
-**For HIGH RISK Regions**:
-```
-🔴 CRITICAL PRIORITY ACTIONS:
-   1. ⚠️  IMMEDIATE: Implement 24/7 monitoring systems
-   2. ⚠️  IMMEDIATE: Establish early warning systems
-   3. Deploy emergency response teams
-   4. Conduct mandatory preparedness drills
-   5. Pre-position emergency equipment
-   6. Develop evacuation protocols
-   7. Coordinate with national authorities
-   8. Establish emergency communications
-```
-
-**For MEDIUM RISK Regions**:
-```
-🟡 ENHANCED MONITORING ACTIONS:
-   1. Implement regular satellite monitoring
-   2. Maintain updated response plans
-   3. Conduct quarterly assessments
-   4. Establish communication protocols
-   5. Train emergency personnel
-   6. Review evacuation routes
-```
-
-**For LOW RISK Regions**:
-```
-🟢 STANDARD PROTOCOLS:
-   1. Continue routine monitoring
-   2. Maintain basic preparedness
-   3. Annual plan reviews
-   4. Keep contact lists updated
-```
-
-**Disaster-Specific Actions**:
-
-**Flood**:
-- Monitor water levels and rainfall
-- Inspect flood barriers and drainage
-- Prepare evacuation plans for low-lying areas
-- Coordinate with meteorological services
-
-**Wildfire**:
-- Monitor fire weather conditions
-- Maintain firebreaks and vegetation management
-- Implement fire watch patrols
-- Prepare air quality monitoring
-
-**Landslide**:
-- Monitor slope stability
-- Install ground deformation sensors
-- Restrict construction on unstable slopes
-- Establish debris flow warnings
-
-## 📋 Comparison: Original vs Enhanced
-
-| Feature | Original Version | Enhanced Version |
-|---------|-----------------|------------------|
-| Data Storage | In-memory (lost on restart) | SQLite database (persistent) |
-| Risk Levels | Basic confidence only | 4-level risk classification |
-| Severity | Not included | Catastrophic to Minor scale |
-| Reports | Basic text output | Comprehensive formatted reports |
-| Recommendations | Generic | Risk-based + disaster-specific |
-| Historical Analysis | Limited context | Full historical tracking |
-| Visual Elements | Minimal | Emojis, bars, formatted sections |
-| Action Items | Few suggestions | Detailed step-by-step protocols |
-| Database Queries | Not possible | Full SQL query support |
-| Data Export | Not available | Database can be exported |
-
-## 🎨 Report Format Improvements
-
-### Before (Original):
-```
-Disaster Analysis Report
-Total images: 10
-Disasters detected: 5
-Most common: flood
-```
-
-### After (Enhanced):
-```
-================================================================================
-🌍 COMPREHENSIVE HISTORICAL DISASTER ANALYSIS REPORT
-================================================================================
-📍 Region: CALIFORNIA
-📅 Analysis Period: 2020-01-01 to 2024-12-31
-🕐 Report Generated: 2024-01-15 14:30:00
-🔍 Data Source: Google Cloud Vision API + Historical Database
-
-================================================================================
-📊 EXECUTIVE SUMMARY
-================================================================================
-Total Records Analyzed: 45
-  • User Uploaded Images: 30
-  • Historical Database Records: 15
-Average Detection Confidence: 82.5%
-High-Confidence Detections: 28
-
-================================================================================
-🚨 OVERALL RISK ASSESSMENT
-================================================================================
-🔴 RISK LEVEL: HIGH - CRITICAL ACTION REQUIRED
-📈 Risk Score: 85%
-
-🔍 Risk Factors Identified:
-   1. High frequency of historical disasters
-   2. Recent disaster activity in past 5 years
-   3. High average confidence in detections
-
-[... detailed sections continue ...]
-```
-
-## 🔍 Technical Implementation Details
-
-### Database Schema:
-
-```sql
--- Satellite Images Table
-CREATE TABLE satellite_images (
-    id TEXT PRIMARY KEY,
-    filename TEXT NOT NULL,
-    image_data TEXT NOT NULL,        -- Base64 encoded
-    upload_date TEXT NOT NULL,
-    latitude REAL,
-    longitude REAL,
-    content_type TEXT,
-    size INTEGER
-);
-
--- Disaster Results Table  
-CREATE TABLE disaster_results (
-    id TEXT PRIMARY KEY,
-    image_id TEXT NOT NULL,
-    disaster_type TEXT NOT NULL,
-    confidence REAL NOT NULL,
-    latitude REAL,
-    longitude REAL,
-    analysis_date TEXT NOT NULL,
-    risk_level TEXT NOT NULL,         -- NEW
-    severity TEXT NOT NULL,           -- NEW
-    analysis_details TEXT,            -- JSON
-    FOREIGN KEY (image_id) REFERENCES satellite_images(id)
-);
-
--- Historical Analyses Table
-CREATE TABLE historical_analyses (
-    id TEXT PRIMARY KEY,
-    region TEXT NOT NULL,
-    disaster_type TEXT NOT NULL,
-    start_date TEXT NOT NULL,
-    end_date TEXT NOT NULL,
-    total_detections INTEGER,
-    avg_confidence REAL,
-    risk_level TEXT NOT NULL,         -- NEW
-    risk_score REAL NOT NULL,         -- NEW
-    findings TEXT,                    -- JSON
-    ai_insights TEXT,                 -- Full report
-    created_date TEXT NOT NULL
-);
-```
-
-### New Functions:
-
-1. **`determine_risk_level(disaster_type, confidence)`**
-   - Calculates risk level and severity
-   - Returns: (risk_level, severity)
-
-2. **`generate_detailed_image_analysis_report(result)`**
-   - Creates comprehensive image analysis report
-   - Includes risk assessment, recommendations
-   - Returns: Formatted text report
-
-3. **`generate_enhanced_historical_insights(...)`**
-   - Generates full historical analysis report
-   - Includes executive summary, risk analysis, recommendations
-   - Returns: Formatted comprehensive report
-
-4. **Database helper functions:**
-   - `init_database()` - Creates all tables
-   - `get_db_connection()` - Returns SQLite connection
-
-## 📊 Data Flow
-
-```
-Image Upload
-    ↓
-Store in Database (satellite_images table)
-    ↓
-Analysis Request
-    ↓
-Google Vision API Call
-    ↓
-Risk Level Calculation
-    ↓
-Store Result in Database (disaster_results table)
-    ↓
-Generate Detailed Report
-    ↓
-Return to User
-
-Historical Analysis Request
-    ↓
-Query Database for Period
-    ↓
-Calculate Statistics & Risk
-    ↓
-Generate Comprehensive Report
-    ↓
-Store in Database (historical_analyses table)
-    ↓
-Return to User
-```
-
-## 🚀 Usage Examples
-
-### Example 1: Image Analysis with Enhanced Report
+Or set it as an environment variable and read it in:
 
 ```python
-# Upload image
-POST /api/upload-satellite-image
-{file: satellite_image.jpg}
+GOOGLE_VISION_API_KEY = os.environ.get('GOOGLE_VISION_API_KEY', 'ENTER_API_KEY')
+```
 
-Response:
+### 3. Run the server
+
+```bash
+python disaster_detection.py
+```
+
+The server starts on [http://localhost:5000](http://localhost:5000). The SQLite database is initialised automatically on first run.
+
+---
+
+## API Reference
+
+All routes are prefixed with `/api`. The frontend (`static/index.html`) is served from the root `/`.
+
+### System
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/` | Serves the frontend (`static/index.html`) |
+| `GET` | `/api/` | API status — version, model, DB info, supported disaster types |
+
+### Image Analysis
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/upload-satellite-image` | Upload a satellite image; validates with Pillow; stores Base64 in DB |
+| `POST` | `/api/analyze-disaster/<image_id>` | Run classification on an uploaded image; stores result; returns detailed report |
+| `GET` | `/api/disaster-results?limit=N` | List analysis results (default limit: 50), newest first |
+
+#### `POST /api/upload-satellite-image`
+
+Form data: `file` (image), optional `latitude` (float), `longitude` (float).
+
+```json
 {
   "status": "success",
-  "image_id": "abc-123-def"
+  "image_id": "uuid",
+  "filename": "flood_california.jpg",
+  "size": 204800,
+  "location": { "latitude": 37.77, "longitude": -122.41 }
 }
+```
 
-# Analyze with detailed report
-POST /api/analyze-disaster/abc-123-def
+#### `POST /api/analyze-disaster/<image_id>`
 
-Response:
+```json
 {
   "status": "success",
   "result": {
-    "disaster_type": "wildfire",
-    "confidence": 0.89,
-    "risk_level": "Critical",      ← NEW
-    "severity": "Major",             ← NEW
-    "detailed_report": "..."         ← NEW (Full formatted report)
+    "id": "result-uuid",
+    "image_id": "image-uuid",
+    "disaster_type": "flood",
+    "confidence": 0.87,
+    "risk_level": "Critical",
+    "severity": "Major",
+    "location": { "latitude": 37.77, "longitude": -122.41 },
+    "analysis_date": "2025-06-03T14:22:00",
+    "details": {
+      "predicted_class": "flood",
+      "probabilities": { "flood": 0.87, "wildfire": 0.07, "landslide": 0.04, "normal": 0.02 },
+      "analysis_details": {
+        "model_version": "google-vision-v1",
+        "labels_detected": 32,
+        "top_labels": ["water", "flood", "river", ...],
+        "matching_keywords": ["flood (0.95)", "water (0.91)", ...]
+      }
+    },
+    "detailed_report": "=== INTELLIGENT SATELLITE IMAGE ANALYSIS REPORT ===\n..."
   }
 }
 ```
 
-### Example 2: Historical Analysis with Enhanced Insights
+### Dashboard
 
-```python
-POST /api/historical-analysis
-{
-  region: "California",
-  disaster_type: "wildfire",
-  start_date: "2020-01-01",
-  end_date: "2024-12-31"
-}
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/dashboard-stats` | Aggregate counts: images, disasters, analyses, avg confidence, type breakdown, high-risk count |
 
-Response:
+### Historical Analysis
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/historical-analysis` | Create and persist a regional historical report |
+| `GET` | `/api/historical-analyses` | List all saved historical analyses, newest first |
+| `GET` | `/api/historical-analysis/<id>` | Retrieve one historical analysis by ID |
+
+#### `POST /api/historical-analysis`
+
+Form data: `region` (string, required), `disaster_type` (string, default `"all"`), `start_date` (ISO date, required), `end_date` (ISO date, required).
+
+```json
 {
-  "id": "analysis-xyz",
-  "risk_level": "High",              ← NEW
-  "risk_score": 0.85,                ← NEW
-  "risk_badge": "high",              ← NEW
+  "id": "analysis-uuid",
+  "region": "California",
+  "disaster_type": "wildfire",
+  "analysis_period": { "start": "2020-01-01", "end": "2024-12-31" },
   "findings": {
     "total_detections": 45,
-    "disaster_distribution": {...},
-    "confidence_breakdown": {...}    ← NEW
+    "avg_confidence": 0.825,
+    "high_confidence_count": 28,
+    "confidence_breakdown": { "high": 28, "medium": 14, "low": 3 },
+    "disaster_distribution": { "wildfire": 30, "flood": 10, "landslide": 5 },
+    "most_frequent_disaster": "wildfire"
   },
-  "ai_insights": "Full report..."    ← ENHANCED
+  "risk_assessment": "High",
+  "risk_score": 0.85,
+  "risk_badge": "high",
+  "ai_insights": "=== HISTORICAL REGIONAL DISASTER ANALYSIS ===\n...",
+  "created_date": "2025-06-03T14:30:00"
 }
 ```
 
-## 🎯 Key Benefits
+---
 
-1. **Data Persistence**: Never lose analysis results
-2. **Better Decisions**: Risk levels help prioritize actions
-3. **Comprehensive Reports**: Understand the full picture
-4. **Actionable Insights**: Specific steps to take
-5. **Historical Tracking**: See trends over time
-6. **Professional Output**: Reports ready for stakeholders
-7. **Database Flexibility**: Query data as needed
-8. **No Data Loss**: Survives server restarts
+## Database Schema
 
-## 📚 Next Steps
+The database file is `disaster_detection.db` in the project root. All three tables are created with `CREATE TABLE IF NOT EXISTS` on startup.
 
-1. Run the enhanced version
-2. Upload some test images
-3. Review the detailed analysis reports
-4. Create a historical analysis
-5. Compare reports with original version
-6. Backup your database regularly
-7. Export data for presentations
+```sql
+CREATE TABLE satellite_images (
+    id           TEXT PRIMARY KEY,
+    filename     TEXT NOT NULL,
+    image_data   TEXT NOT NULL,       -- Base64-encoded image bytes
+    upload_date  TEXT NOT NULL,       -- ISO 8601 timestamp
+    latitude     REAL,
+    longitude    REAL,
+    content_type TEXT,
+    size         INTEGER
+);
 
-## 🔗 Files Included
+CREATE TABLE disaster_results (
+    id               TEXT PRIMARY KEY,
+    image_id         TEXT NOT NULL,
+    disaster_type    TEXT NOT NULL,   -- flood | wildfire | landslide | normal
+    confidence       REAL NOT NULL,   -- 0.0–1.0
+    latitude         REAL,
+    longitude        REAL,
+    analysis_date    TEXT NOT NULL,
+    risk_level       TEXT NOT NULL,   -- Critical | High | Medium | Low
+    severity         TEXT NOT NULL,   -- Catastrophic | Major | Moderate | Minor | None
+    analysis_details TEXT,            -- Full classification dict as JSON
+    FOREIGN KEY (image_id) REFERENCES satellite_images(id)
+);
 
-- `disaster_detection_enhanced.py` - Main application with all enhancements
-- `SETUP_INSTRUCTIONS.md` - Complete setup guide
-- `README_ENHANCEMENTS.md` - This file (feature documentation)
-- Original files (index.html, app.js, styles.css) - Work with enhanced version
+CREATE TABLE historical_analyses (
+    id               TEXT PRIMARY KEY,
+    region           TEXT NOT NULL,
+    disaster_type    TEXT NOT NULL,
+    start_date       TEXT NOT NULL,
+    end_date         TEXT NOT NULL,
+    total_detections INTEGER,
+    avg_confidence   REAL,
+    risk_level       TEXT NOT NULL,   -- High | Medium | Low
+    risk_score       REAL NOT NULL,   -- 0.0–1.0
+    findings         TEXT,            -- Statistics dict as JSON
+    ai_insights      TEXT,            -- Full formatted report string
+    created_date     TEXT NOT NULL
+);
+```
 
-Enjoy the enhanced Disaster Detection System! 🛰️🎉
+---
+
+## How Classification Works
+
+### Vision API path
+
+1. Image bytes are Base64-encoded and sent to `https://vision.googleapis.com/v1/images:annotate` with four feature types: `LABEL_DETECTION` (50 results), `IMAGE_PROPERTIES`, `SAFE_SEARCH_DETECTION`, `WEB_DETECTION` (20 entities).
+2. Returned label descriptions and web entity descriptions are lowercased and matched against per-disaster keyword lists (18–20 keywords each) and negative indicator lists.
+3. Each label contributes its Vision API confidence score to the matching disaster bucket; longer keywords (> 5 chars) get a 1.2× weight multiplier; negative keyword matches deduct 50% of the label's score.
+4. A filename boost of +0.30 is added if any of the top-5 keywords for a disaster type appear in the filename.
+5. Raw scores are normalised to probabilities. If no disaster type reaches 0.30 and normal < 0.40, probabilities are forced to `normal = 0.70`, others = 0.10 each.
+6. The predicted class's confidence is boosted by 10% if it has ≥ 4 keyword matches, or penalised by 30% if it has 0 matches.
+7. Risk level and severity are assigned from the final confidence value.
+
+### Heuristic fallback path
+
+Triggered when the Vision API returns a non-200 response or raises an exception. Scores each disaster type by counting keyword matches in the filename; assigns 0.75 + 0.05 × match_count confidence to the winner, or 0.65 confidence for "normal" if no keywords match. Clearly identified in the result as `model_version: "heuristic-v2.0"`.
+
+---
+
+## Deployment
+
+### Production notes
+
+1. **API key security** — move `GOOGLE_VISION_API_KEY` out of the source file and into an environment variable before deploying:
+
+```python
+GOOGLE_VISION_API_KEY = os.environ.get('GOOGLE_VISION_API_KEY', '')
+```
+
+2. **Debug mode** — `app.run(debug=True)` is set in `__main__`. Change to `debug=False` or use a production WSGI server:
+
+```bash
+pip install gunicorn
+gunicorn disaster_detection:app --bind 0.0.0.0:5000
+```
+
+3. **Database location** — `disaster_detection.db` is written to the working directory. On platforms with ephemeral file systems (Render free tier, Heroku), mount a persistent disk or migrate to PostgreSQL.
+
+4. **Image storage** — images are stored as Base64 in SQLite. For high-volume use, consider storing images on a cloud bucket and saving only the URL to the database.
+
+### Render
+
+1. Push repo to GitHub.
+2. Create a **Web Service** pointing to the repo.
+3. **Build command:** `pip install flask flask-cors pillow numpy requests`
+4. **Start command:** `gunicorn disaster_detection:app --bind 0.0.0.0:$PORT`
+5. Set environment variable `GOOGLE_VISION_API_KEY` in the Render dashboard.
+6. Attach a **Persistent Disk** mounted at `/opt/render/project/src` to preserve the SQLite database across deploys.
